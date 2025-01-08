@@ -1,0 +1,33 @@
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Local variable files — keep only *.example files; real tfvars must never be committed
+terraform.tfvars
+*.auto.tfvars
+*.auto.tfvars.json
+terraform.tfvars.local
+*.tfvars.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors / tooling
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs / temp
+*.log
+/tmp/
