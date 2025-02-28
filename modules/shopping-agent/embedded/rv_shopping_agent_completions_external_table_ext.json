@@ -1,0 +1,25 @@
+{
+  "autodetect": false,
+  "avro_options": [],
+  "bigtable_options": [],
+  "compression": "NONE",
+  "connection_id": "344380389408.us-central1.rv-shopping-agent-genai-telemetry",
+  "csv_options": [],
+  "decimal_target_types": [],
+  "file_set_spec_type": "",
+  "google_sheets_options": [],
+  "hive_partitioning_options": [],
+  "ignore_unknown_values": true,
+  "json_extension": "",
+  "json_options": [],
+  "max_bad_records": 1000,
+  "metadata_cache_mode": "",
+  "object_metadata": "",
+  "parquet_options": [],
+  "reference_file_schema_uri": "",
+  "schema": "",
+  "source_format": "NEWLINE_DELIMITED_JSON",
+  "source_uris": [
+    "gs://martech-integrations-dev-rv-shopping-agent-logs/completions/*"
+  ]
+}

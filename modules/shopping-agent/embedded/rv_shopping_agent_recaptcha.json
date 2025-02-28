@@ -1,0 +1,22 @@
+{
+  "display_name": "rv-shopping-agent reCAPTCHA Key",
+  "labels": {
+    "app": "rv-shopping-agent",
+    "environment": "development",
+    "managed_by": "terraform"
+  },
+  "web_settings": [
+    {
+      "allow_all_domains": false,
+      "allow_amp_traffic": false,
+      "allowed_domains": [
+        "localhost",
+        "campingworld.com",
+        "cwmkt.app",
+        "rv-shopping-agent-backend-dev-344380389408.us-central1.run.app"
+      ],
+      "challenge_security_preference": "CHALLENGE_SECURITY_PREFERENCE_UNSPECIFIED",
+      "integration_type": "SCORE"
+    }
+  ]
+}
