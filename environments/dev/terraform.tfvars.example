@@ -1,0 +1,437 @@
+﻿project_id  = "your-gcp-project-id"
+region      = "us-central1"
+environment = "development"
+labels = {
+  managed_by = "terraform"
+}
+
+# ── API URLs ──
+rv_search_api_url     = "https://primary-search-api-123456789012.us-central1.run.app"
+rv_resolver_api_url   = "https://primary-search-api-123456789012.us-central1.run.app"
+dealer_search_api_url = "https://dealer-search-api-123456789012.us-central1.run.app"
+tow_resolver_api_url  = "https://vehicle-lookup-api-123456789012.us-central1.run.app"
+leads_api_url         = "https://routing-gateway-dev-123456789012.us-central1.run.app/ai-agent/primary-shopping-agent"
+
+# ── Service Accounts ──
+rv_shopping_agent_app_sa = "primary-shopping-agent-gateway@your-gcp-project-id.iam.gserviceaccount.com"
+buffalo_joe_app_sa       = "secondary-agent@your-gcp-project-id.iam.gserviceaccount.com"
+
+# ── Cloud Build ──
+cloudbuild_connection = "GitHub"
+cloudbuild_repo       = "your-org/your-primary-agent-repo"
+trigger_branch        = "^dev$"
+
+api_services = {
+  dealer_search = {
+    service_name  = "dealer-search-api"
+    sa_account_id = "dealer-search-api"
+    initial_image = ""
+    invoker_service_account_ids = [
+      "primary-shopping-agent",
+      "secondary-agent",
+      "primary-shopping-agent-gateway",
+      "secondary-agent-gateway",
+    ]
+    env_vars = {
+      DB_NAME              = "dealer_search"
+      DB_USER              = "your-db-user"
+      DB_CONN_STRING       = "your-gcp-project-id:us-central1:your-cloudsql-instance"
+      INTEGRATIONS_DB_NAME = "your-integrations-db"
+    }
+    secrets = {
+      db_pass = {
+        env_var_name     = "DB_PASS"
+        secret_id_suffix = "db-pass"
+      }
+      api_key = {
+        env_var_name     = "API_KEY"
+        secret_id_suffix = "api-key"
+      }
+    }
+    app_sa_roles            = ["roles/secretmanager.secretAccessor","roles/logging.logWriter","roles/cloudtrace.agent","roles/cloudsql.client"]
+    cpu                     = "1"
+    memory                  = "2Gi"
+    max_instances           = 10
+    job_command             = ["python"]
+    job_args                = ["-m", "seeders.seed_all"]
+    job_env_vars            = {}
+    job_cpu                 = "1000m"
+    job_memory              = "512Mi"
+    job_timeout             = "600s"
+    job_image_tag           = "db-refresh"
+    job_name                = "dealer-search-api-db-refresh"
+    scheduler_name          = "dealer-search-api-db-refresh-scheduler"
+    job_schedule            = "0 */4 * * *"
+    job_schedule_timezone   = "UTC"
+    crs_job_args            = []
+    crs_job_env_vars        = {}
+    crs_job_cpu             = "1000m"
+    crs_job_memory          = "512Mi"
+    crs_job_timeout         = "600s"
+    crs_job_schedule        = "0 */4 * * *"
+    model_cache_bucket_name = ""
+    cloudbuild_connection   = "GitHub"
+    cloudbuild_repo         = "your-org/dealer-search-api-repo"
+    trigger_branch          = "^dev$"
+    labels                  = { environment = "dev" }
+  }
+  vehicle_lookup = {
+    service_name  = "vehicle-lookup-api"
+    sa_account_id = "vehicle-lookup-api"
+    initial_image = ""
+    invoker_service_account_ids = [
+      "primary-shopping-agent",
+      "secondary-agent",
+      "primary-shopping-agent-gateway",
+      "secondary-agent-gateway",
+    ]
+    env_vars = {
+      DB_NAME                             = "vehicle_lookup"
+      DB_USER                             = "your-db-user"
+      DB_CONN_NAME                        = "your-gcp-project-id:us-central1:your-cloudsql-instance"
+      EMBEDDINGS_MODEL                    = "BAAI/bge-large-en-v1.5"
+      TRANSFORMERS_OFFLINE                = "False"
+      VEHICLE_SEARCH_CONFIDENCE_THRESHOLD = "0.4"
+      TERM_CLASSIFY_CONFIDENCE_THRESHOLD  = "0.4"
+    }
+    secrets = {
+      db_password = {
+        env_var_name     = "DB_PASSWORD"
+        secret_id_suffix = "db-password"
+      }
+      api_key = {
+        env_var_name     = "API_KEY"
+        secret_id_suffix = "api-key"
+      }
+      sftp_pass = {
+        env_var_name     = "SFTP_PASS"
+        secret_id_suffix = "sftp-pass"
+      }
+    }
+    app_sa_roles  = ["roles/secretmanager.secretAccessor","roles/logging.logWriter","roles/cloudtrace.agent","roles/cloudsql.client"]
+    cpu           = "1"
+    memory        = "2Gi"
+    max_instances = 10
+    job_command   = ["python", "-m", "scripts.data_refresh"]
+    job_args      = []
+    job_env_vars = {
+      SFTP_HOST = "sftp.your-data-vendor.com"
+      SFTP_PORT = "2222"
+      SFTP_USER = "your_sftp_username"
+      SFTP_ZIP  = "VehicleData.zip"
+    }
+    job_cpu                                    = "2000m"
+    job_memory                                 = "4Gi"
+    job_timeout                                = "21600s"
+    job_image_tag                              = "db-refresh"
+    job_name                                   = "vehicle-lookup-api-data-refresh"
+    scheduler_name                             = "vehicle-lookup-api-data-refresh"
+    grant_cloud_run_job_scheduler_self_invoker = true
+    job_schedule                               = "0 0 * * *"
+    job_schedule_timezone                      = "UTC"
+    crs_job_args                               = []
+    crs_job_env_vars                           = {}
+    crs_job_cpu                                = "2"
+    crs_job_memory                             = "4Gi"
+    crs_job_timeout                            = "3600s"
+    crs_job_schedule                           = ""
+    model_cache_bucket_name                    = ""
+    cloudbuild_connection                      = "GitHub"
+    cloudbuild_repo                            = "your-org/vehicle-lookup-api-repo"
+    trigger_branch                             = "^dev$"
+    labels                                     = { environment = "dev" }
+  }
+  primary_search = {
+    service_name  = "primary-search-api"
+    sa_account_id = "primary-search-api"
+    initial_image = ""
+    invoker_service_account_ids = [
+      "primary-shopping-agent",
+      "secondary-agent",
+      "primary-shopping-agent-gateway",
+      "secondary-agent-gateway",
+    ]
+    env_vars = {
+      POSTGRES_DATABASE         = "primary_search"
+      POSTGRES_USER             = "your-db-user"
+      POSTGRES_CONNECTION_NAME  = "your-gcp-project-id:us-central1:your-cloudsql-instance"
+      SF_USER                   = "api-service@example.com"
+      SF_ORG_ID                 = "your-sf-org-id"
+      SF_DOMAIN                 = "yourorg.my"
+      MODEL_CACHE_GCS_BUCKET    = "primary-assistant"
+      INTEGRATIONS_DB_NAME      = "your-integrations-db"
+      INTEGRATIONS_DB_USER      = "your-db-user"
+      INTEGRATIONS_DB_CONN_NAME = "your-gcp-project-id:us-central1:your-cloudsql-instance"
+    }
+    secrets = {
+      api_key = {
+        env_var_name     = "API_KEY"
+        secret_id_suffix = "api-key"
+      }
+      postgres_password = {
+        env_var_name     = "POSTGRES_PASSWORD"
+        secret_id_suffix = "postgres-password"
+      }
+      integrations_db_password = {
+        env_var_name     = "INTEGRATIONS_DB_PASSWORD"
+        secret_id_suffix = "integrations-db-password"
+      }
+      sf_pass = {
+        env_var_name     = "SF_PASS"
+        secret_id_suffix = "sf-pass"
+      }
+      sf_token = {
+        env_var_name     = "SF_TOKEN"
+        secret_id_suffix = "sf-token"
+      }
+      hf_token = {
+        env_var_name     = "HF_TOKEN"
+        secret_id_suffix = "hf-token"
+      }
+    }
+    app_sa_roles            = ["roles/secretmanager.secretAccessor","roles/logging.logWriter","roles/cloudtrace.agent","roles/cloudsql.client","roles/storage.objectAdmin"]
+    cpu                     = "1000m"
+    memory                  = "2Gi"
+    max_instances           = 10
+    job_command             = ["python"]
+    job_args                = ["-m", "seeders.seed"]
+    job_env_vars            = {}
+    job_cpu                 = "4"
+    job_memory              = "16Gi"
+    job_timeout             = "10800s"
+    job_image_tag           = "db-refresh"
+    job_name                = "primary-search-api-db-refresh"
+    scheduler_name          = "primary-search-api-db-refresh-scheduler"
+    job_schedule            = "0 */4 * * *"
+    job_schedule_timezone   = "UTC"
+    crs_job_args            = ["-m", "seeders.seed", "crs-features"]
+    crs_job_env_vars        = {}
+    crs_job_cpu             = "4000m"
+    crs_job_memory          = "16Gi"
+    crs_job_timeout         = "43200s"
+    crs_job_name            = "primary-search-api-crs-features-refresh"
+    crs_scheduler_name      = "primary-search-api-crs-features-refresh-scheduler"
+    crs_job_schedule        = "0 0 * * 0"
+    model_cache_bucket_name = "primary-search-api-model-cache-dev"
+    cloudbuild_connection   = "GitHub"
+    cloudbuild_repo         = "your-org/primary-search-api-repo"
+    trigger_branch          = "^dev$"
+    labels                  = { environment = "dev" }
+  }
+}
+
+gateway_pair = {
+  artifact_registry_id  = "primary-shopping-agent-gateway"
+  initial_image         = ""
+  cloudbuild_connection = "GitHub"
+  cloudbuild_repo       = "your-org/primary-shopping-agent-gateway-repo"
+  trigger_branch        = "^dev$"
+  customer = {
+    service_name               = "primary-shopping-agent-gateway-dev"
+    sa_account_id              = "primary-shopping-agent-gateway"
+    agent_engine_resource_name = "projects/123456789012/locations/us-central1/reasoningEngines/your-reasoning-engine-id"
+    env_vars = {
+      CORS_ORIGINS                   = "[\"https://your-frontend.vercel.app\",\"https://your-app-domain.com\"]"
+      DEV_UI_ENABLED                 = "true"
+      AUTH_USERNAME                  = "YourApiUsername"
+      DEBUG                          = "true"
+      ANALYTICS_DATASET              = "primary_agent_analytics"
+      RECAPTCHA_SITE_KEY             = "your-recaptcha-site-key"
+      RECAPTCHA_SCORE_THRESHOLD      = "0.5"
+      MODEL_ARMOR_ENABLED            = "true"
+      MODEL_ARMOR_TEMPLATE           = "primary-shopping-agent-gateway-dev"
+      TTS_VOICE                      = "en-US-Neural2-D"
+      TTS_SPEAKING_RATE              = "1.25"
+      RATE_LIMIT_ENABLED             = "false"
+      RATE_LIMIT_REQUESTS_PER_MINUTE = "60"
+      RATE_LIMIT_REQUESTS_PER_HOUR   = "500"
+      FIRESTORE_DATABASE             = "primary-shopping-agent-gateway-dev"
+    }
+    secrets = {
+      jwt_secret = {
+        env_var_name     = "JWT_SECRET"
+        secret_id_suffix = "jwt-secret"
+      }
+      auth_password_hash = {
+        env_var_name     = "AUTH_PASSWORD_HASH"
+        secret_id_suffix = "auth-password-hash"
+      }
+      api_key = {
+        env_var_name     = "API_KEY"
+        secret_id_suffix = "api-key"
+      }
+    }
+    min_instances      = 1
+    max_instances      = 100
+    cpu                = "1"
+    memory             = "2Gi"
+    concurrency        = 40
+    timeout            = "300s"
+    cpu_idle           = true
+    startup_cpu_boost  = true
+    secret_name_prefix = "primary-shopping-agent-gateway"
+    app_sa_roles = [
+      "roles/secretmanager.secretAccessor","roles/aiplatform.user","roles/bigquery.dataEditor",
+      "roles/cloudtrace.agent","roles/logging.logWriter","roles/discoveryengine.editor",
+      "roles/speech.client","roles/recaptchaenterprise.agent","roles/datastore.user",
+      "roles/modelarmor.user","roles/modelarmor.viewer","roles/storage.objectAdmin",
+      "roles/serviceusage.serviceUsageConsumer",
+    ]
+  }
+  dealer = {
+    service_name               = "secondary-agent-gateway-dev"
+    sa_account_id              = "secondary-agent-gateway"
+    agent_engine_resource_name = "projects/123456789012/locations/us-central1/reasoningEngines/your-second-engine-id"
+    env_vars = {
+      CORS_ORIGINS               = "[\"https://your-dealer-frontend.vercel.app\"]"
+      DEV_UI_ENABLED             = "true"
+      AUTH_USERNAME              = "YourApiUsername"
+      ANALYTICS_DATASET          = "secondary_agent_analytics"
+      MODEL_ARMOR_ENABLED        = "true"
+      MODEL_ARMOR_TEMPLATE       = "secondary-agent-gateway-dev"
+      FIRESTORE_DATABASE         = "secondary-agent-gateway-dev"
+      MAGIC_LINK_FROM_EMAIL      = "noreply@your-email-domain.com"
+      MAGIC_LINK_ALLOWED_DOMAINS = "[\"yourdomain.com\"]"
+      MAGIC_LINK_ALLOWED_EMAILS  = "[\"admin@yourdomain.com\"]"
+      RATE_LIMIT_ENABLED         = "true"
+      DEALER_SEARCH_API_URL      = "https://dealer-search-api-123456789012.us-central1.run.app"
+      CORS_ORIGIN_REGEX          = "https://your-dealer-frontend(-[a-z0-9-]+)?\\.vercel\\.app"
+      AZURE_AD_CLIENT_ID         = "your-azure-ad-client-id"
+      AZURE_AD_TENANT_ID         = "your-azure-ad-tenant-id"
+    }
+    secrets = {
+      jwt_secret = {
+        env_var_name     = "JWT_SECRET"
+        secret_id_suffix = "jwt-secret"
+      }
+      auth_password_hash = {
+        env_var_name     = "AUTH_PASSWORD_HASH"
+        secret_id_suffix = "auth-password-hash"
+      }
+      resend_api_key = {
+        env_var_name     = "RESEND_API_KEY"
+        secret_id_suffix = "resend-api-key"
+      }
+      dealer_search_api_key = {
+        env_var_name     = "DEALER_SEARCH_API_KEY"
+        secret_id_suffix = "dealer-search-api-key"
+      }
+    }
+    min_instances      = 1
+    max_instances      = 5
+    cpu                = "1"
+    memory             = "2Gi"
+    concurrency        = 40
+    timeout            = "300s"
+    cpu_idle           = true
+    startup_cpu_boost  = true
+    secret_name_prefix = "secondary-agent-gateway"
+    app_sa_roles = [
+      "roles/secretmanager.secretAccessor","roles/aiplatform.user","roles/bigquery.dataEditor",
+      "roles/cloudtrace.agent","roles/logging.logWriter","roles/discoveryengine.editor",
+      "roles/speech.client","roles/recaptchaenterprise.agent","roles/datastore.user",
+      "roles/modelarmor.user","roles/modelarmor.viewer","roles/storage.objectAdmin",
+      "roles/serviceusage.serviceUsageConsumer",
+    ]
+  }
+  labels = {}
+}
+
+shopping_agents = {
+  primary_agent = {
+    project_name  = "primary-shopping-agent"
+    sa_account_id = "primary-shopping-agent"
+    app_sa_roles  = ["roles/secretmanager.secretAccessor","roles/aiplatform.user","roles/cloudtrace.agent","roles/logging.logWriter","roles/discoveryengine.editor","roles/storage.admin","roles/serviceusage.serviceUsageConsumer"]
+    app_label                   = "primary-shopping-agent"
+    initial_image               = ""
+    force_destroy               = true
+    enable_versioning           = true
+    model_cache_bucket_name     = ""
+    logs_bucket_name            = "your-gcp-project-id-primary-agent-logs"
+    analytics_dataset_id        = "primary_agent_analytics"
+    telemetry_dataset_id        = "primary_agent_telemetry"
+    enable_recaptcha_enterprise = true
+    recaptcha_allowed_domains   = ["localhost", "yourdomain.com", "your-app-domain.com"]
+    feedback_logs_filter        = "jsonPayload.log_type=\"feedback\" jsonPayload.service_name=\"primary-shopping-agent\""
+    telemetry_logs_filter       = "labels.service_name=\"primary-shopping-agent\" labels.type=\"agent_telemetry\""
+    rv_search_api_url           = "https://primary-search-api-123456789012.us-central1.run.app"
+    rv_resolver_api_url         = "https://primary-search-api-123456789012.us-central1.run.app"
+    dealer_search_api_url       = "https://dealer-search-api-123456789012.us-central1.run.app"
+    tow_resolver_api_url        = "https://vehicle-lookup-api-123456789012.us-central1.run.app"
+    leads_api_url               = "https://routing-gateway-dev-123456789012.us-central1.run.app/ai-agent/primary-shopping-agent"
+    env_vars                    = {}
+    secrets = {
+      primary_search_api_key = { env_var_name = "PRIMARY_SEARCH_API_KEY", secret_id_suffix = "primary-search-api-key" }
+      dealer_search_api_key  = { env_var_name = "DEALER_SEARCH_API_KEY",  secret_id_suffix = "dealer-search-api-key" }
+      vehicle_lookup_api_key = { env_var_name = "VEHICLE_LOOKUP_API_KEY", secret_id_suffix = "vehicle-lookup-api-key" }
+      leads_api_key          = { env_var_name = "LEADS_API_KEY",          secret_id_suffix = "leads-api-key" }
+    }
+    cpu                   = "1"
+    memory                = "2Gi"
+    concurrency           = 40
+    timeout               = "300s"
+    min_instances         = 1
+    max_instances         = 10
+    cpu_idle              = true
+    startup_cpu_boost     = true
+    cloudbuild_connection = ""
+    cloudbuild_repo       = ""
+    trigger_branch        = "^dev$"
+    labels                = {}
+  }
+  secondary_agent = {
+    project_name  = "secondary-agent"
+    sa_account_id = "secondary-agent"
+    app_sa_roles  = ["roles/secretmanager.secretAccessor","roles/aiplatform.user","roles/cloudtrace.agent","roles/logging.logWriter","roles/discoveryengine.editor","roles/storage.admin","roles/serviceusage.serviceUsageConsumer"]
+    app_label                 = "secondary-agent"
+    initial_image             = ""
+    force_destroy             = true
+    enable_versioning         = true
+    model_cache_bucket_name   = ""
+    logs_bucket_name          = "your-gcp-project-id-secondary-agent-logs"
+    analytics_dataset_id      = "secondary_agent_analytics"
+    telemetry_dataset_id      = "secondary_agent_telemetry"
+    recaptcha_allowed_domains = ["localhost", "yourdomain.com", "your-app-domain.com"]
+    feedback_logs_filter      = "jsonPayload.log_type=\"feedback\" jsonPayload.service_name=\"secondary-agent\""
+    telemetry_logs_filter     = "labels.service_name=\"secondary-agent\" labels.type=\"agent_telemetry\""
+    rv_search_api_url         = "https://primary-search-api-123456789012.us-central1.run.app"
+    rv_resolver_api_url       = "https://primary-search-api-123456789012.us-central1.run.app"
+    dealer_search_api_url     = "https://dealer-search-api-123456789012.us-central1.run.app"
+    tow_resolver_api_url      = "https://vehicle-lookup-api-123456789012.us-central1.run.app"
+    leads_api_url             = "https://routing-gateway-dev-123456789012.us-central1.run.app/ai-agent/primary-shopping-agent"
+    env_vars                  = {}
+    secrets = {
+      primary_search_api_key = { env_var_name = "PRIMARY_SEARCH_API_KEY", secret_id_suffix = "primary-search-api-key" }
+      dealer_search_api_key  = { env_var_name = "DEALER_SEARCH_API_KEY",  secret_id_suffix = "dealer-search-api-key" }
+      vehicle_lookup_api_key = { env_var_name = "VEHICLE_LOOKUP_API_KEY", secret_id_suffix = "vehicle-lookup-api-key" }
+    }
+    cpu                   = "1"
+    memory                = "2Gi"
+    concurrency           = 40
+    timeout               = "300s"
+    min_instances         = 1
+    max_instances         = 10
+    cpu_idle              = true
+    startup_cpu_boost     = true
+    cloudbuild_connection = ""
+    cloudbuild_repo       = ""
+    trigger_branch        = "^dev$"
+    labels                = {}
+  }
+}
+
+agent_engines = {
+  cloudbuild_connection = "GitHub"
+  cloudbuild_repo       = "your-org/your-primary-agent-repo"
+  trigger_branch        = "^dev$"
+  primary_agent = {
+    display_name        = "primary-shopping-agent"
+    app_service_account = "primary-shopping-agent"
+    engine_suffix       = "-dev"
+  }
+  secondary_agent = {
+    display_name        = "secondary-agent"
+    app_service_account = "secondary-agent"
+    engine_suffix       = "-dev"
+  }
+}
